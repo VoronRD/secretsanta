@@ -1,5 +1,5 @@
 #!/bin/bash
-# version 3
+# version 4
 # Использование: bash s.sh ЛОГИН_АДМИНА ДОМЕН
 set -e
 ADMIN="$1"
@@ -44,12 +44,23 @@ fi
 echo "=== 3/5 Скачиваю сайт ==="
 mkdir -p /root/secret-santa/public
 cd /root/secret-santa
-RAW=https://raw.githubusercontent.com/VoronRD/secret-santa/main
+BASES="https://raw.githubusercontent.com/VoronRD/secret-santa/main https://cdn.jsdelivr.net/gh/VoronRD/secret-santa@main"
+fetch() {
+  for i in 1 2; do
+    for B in $BASES; do
+      if curl -4 -fsSL --connect-timeout 15 --max-time 60 "$B/$1" -o "$1"; then
+        return 0
+      fi
+    done
+  done
+  rm -f "$1"
+  return 1
+}
 for f in server.js draw.js admin.js package.json package-lock.json; do
-  curl -fsSL --retry 3 --connect-timeout 20 "$RAW/$f" -o "$f" || { rm -f "$f"; echo "нет файла: $f"; }
+  fetch "$f" || echo "нет файла: $f"
 done
 for f in index.html login.html register.html profile.html wishes.html secret.html style.css deco.js reveal.js falling.js; do
-  curl -fsSL --retry 3 --connect-timeout 20 "$RAW/public/$f" -o "public/$f" || { rm -f "public/$f"; echo "нет файла: public/$f"; }
+  fetch "public/$f" || echo "нет файла: public/$f"
 done
 if [ ! -f server.js ] || [ ! -f package.json ]; then
   echo "НЕ УДАЛОСЬ скачать server.js или package.json"
