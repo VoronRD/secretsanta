@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Профиль — Тайный Санта</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="tree-slot"></div>
+    <h1>Мой профиль</h1>
+
+    <div id="welcome" class="card nudge" style="display:none">
+      <h2>🎉 Добро пожаловать!</h2>
+      <p>Ты в игре! Теперь расскажи о себе: так твоему Тайному Санте будет проще выбрать подарок, который тебе реально понравится.</p>
+    </div>
+
+    <div id="form" style="display:none">
+      <div class="card">
+        <div class="progress"><div id="progress-bar"></div></div>
+        <p id="progress-text"></p>
+
+        <p>Имя:<br><input id="first"></p>
+        <p>Фамилия:<br><input id="last"></p>
+        <p>✨ О себе:<br>
+          <textarea id="about" rows="4" placeholder="Пара слов: кто ты, чем занимаешься, что любишь"></textarea></p>
+        <p>🎯 Увлечения:<br>
+          <textarea id="interests" rows="3" placeholder="Игры, спорт, кино, готовка, путешествия..."></textarea></p>
+        <p>🎁 Что хочу получить:<br>
+          <textarea id="wishes" rows="3" placeholder="Идеи подарков, любимые вкусы, размеры"></textarea></p>
+        <p>🚩 Ред-флаг подарки (что точно не дарить):<br>
+          <textarea id="redflags" rows="3" placeholder="Например: кружки, носки, свечи, всё с сильным запахом"></textarea></p>
+
+        <button onclick="save()">Сохранить</button>
+        <p id="status"></p>
+      </div>
+
+      <p><button class="secondary" onclick="logout()">Выйти</button></p>
+    </div>
+
+    <div id="recipient" class="card" style="display:none">
+      <h2>🎁 Ты даришь подарок</h2>
+      <h3 id="rc-name"></h3>
+      <p><b>О себе:</b> <span id="rc-about"></span></p>
+      <p><b>Увлечения:</b> <span id="rc-interests"></span></p>
+      <p><b>Хочет получить:</b> <span id="rc-wishes"></span></p>
+      <p><b>🚩 Ред-флаг (не дарить):</b> <span id="rc-redflags"></span></p>
+    </div>
+  </div>
+
+  <script src="/deco.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function updateProgress() {
+      const filled = ['about', 'interests', 'wishes'].filter((id) => $(id).value.trim()).length;
+      $('progress-bar').style.width = Math.round((filled / 3) * 100) + '%';
+      $('progress-text').textContent =
+        filled === 3 ? 'Профиль заполнен на 100% 🎉' : 'Заполнено ' + filled + ' из 3. Добавь ещё немного о себе!';
+    }
+
+    async function load() {
+      const res = await fetch('/api/me');
+      if (!res.ok) {
+        location.href = '/login.html';
+        return;
+      }
+      const u = await res.json();
+      $('first').value = u.first_name;
+      $('last').value = u.last_name;
+      $('about').value = u.about;
+      $('interests').value = u.interests;
+      $('wishes').value = u.wishes;
+      $('redflags').value = u.redflags || '';
+      $('form').style.display = 'block';
+
+      if (location.search.includes('new=1')) $('welcome').style.display = 'block';
+      ['about', 'interests', 'wishes'].forEach((id) => $(id).addEventListener('input', updateProgress));
+      updateProgress();
+
+      const rr = await fetch('/api/recipient');
+      if (rr.ok) {
+        const d = await rr.json();
+        if (d.revealed) {
+          const r = d.recipient;
+          $('rc-name').textContent = r.firstName + ' ' + r.lastName;
+          $('rc-about').textContent = r.about || '—';
+          $('rc-interests').textContent = r.interests || '—';
+          $('rc-wishes').textContent = r.wishes || '—';
+          $('rc-redflags').textContent = r.redflags || '—';
+          $('recipient').style.display = 'block';
+        }
+      }
+    }
+
+    async function save() {
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: $('first').value,
+          lastName: $('last').value,
+          about: $('about').value,
+          interests: $('interests').value,
+          wishes: $('wishes').value,
+          redflags: $('redflags').value,
+        }),
+      });
+      const data = await res.json();
+      $('status').textContent = res.ok ? 'Сохранено ✅' : data.error;
+    }
+
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.href = '/';
+    }
+
+    load();
+  </script>
+</body>
+</html>

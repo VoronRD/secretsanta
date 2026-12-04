@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Пожелания — Тайный Санта</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="falling-layer" id="layer"></div>
+
+  <div class="wrap above">
+    <h1>💌 Пожелания</h1>
+    
+    <div id="form" class="card" style="display:none">
+      <h2>Напиши пожелание</h2>
+      <p>Имя отправителя никому не покажется. До поры до времени 😏<br>Если выбрать конкретного человека, пожелание увидит только он.</p>
+      <textarea id="text" rows="3" maxlength="300" placeholder="Что хочешь пожелать?"></textarea><br>
+      <select id="to"><option value="">Для всех</option></select><br><br>
+      <button onclick="send()">Отправить</button>
+      <p id="status"></p>
+    </div>
+
+    <p id="need-login" style="display:none">Сначала <a href="/login.html">войди</a>.</p>
+
+    <div id="admin" class="card" style="display:none">
+      <h2>Админ: удаление пожеланий</h2>
+      <div id="admin-list"></div>
+    </div>
+  </div>
+
+  <script src="/deco.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let wishes = [];
+    let cursor = 0;
+
+    async function loadWishes() {
+      const res = await fetch('/api/wishes');
+      if (!res.ok) return false;
+      const data = await res.json();
+      wishes = data.wishes;
+      if (data.isAdmin) renderAdmin();
+      return true;
+    }
+
+    function renderAdmin() {
+      $('admin').style.display = 'block';
+      const box = $('admin-list');
+      box.innerHTML = '';
+      wishes.forEach((w) => {
+        const row = document.createElement('p');
+        row.textContent = w.text + ' ';
+        const btn = document.createElement('button');
+        btn.textContent = 'Удалить';
+        btn.onclick = async () => {
+          await fetch('/api/wishes/' + w.id, { method: 'DELETE' });
+          await loadWishes();
+        };
+        row.appendChild(btn);
+        box.appendChild(row);
+      });
+    }
+
+    function spawn() {
+      if (wishes.length === 0) return;
+      const w = wishes[cursor % wishes.length];
+      cursor++;
+
+      const el = document.createElement('div');
+      el.className = 'wish';
+      el.appendChild(document.createTextNode('💌 ' + w.text));
+      if (w.personal) {
+        const s = document.createElement('small');
+        s.textContent = '🤫 Только для тебя';
+        el.appendChild(s);
+        el.style.background = '#ffe0ea';
+      }
+      if (w.from) {
+        const s = document.createElement('small');
+        s.textContent = 'От: ' + w.from;
+        el.appendChild(s);
+      }
+      el.style.left = Math.random() * Math.max(window.innerWidth - 240, 10) + 'px';
+      el.style.animationDuration = 10 + Math.random() * 8 + 's';
+      el.addEventListener('animationend', () => el.remove());
+      $('layer').appendChild(el);
+    }
+
+    async function send() {
+      const res = await fetch('/api/wishes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: $('text').value, toId: $('to').value }),
+      });
+      const data = await res.json();
+            $('status').textContent = res.ok
+        ? ($('to').value ? 'Отправлено! Увидит только получатель 🤫' : 'Отправлено 💌')
+        : data.error;
+      if (res.ok) {
+        $('text').value = '';
+        loadWishes();
+      }
+    }
+
+    async function init() {
+      const ok = await loadWishes();
+      if (!ok) {
+        $('need-login').style.display = 'block';
+        return;
+      }
+      $('form').style.display = 'block';
+
+      const users = await (await fetch('/api/users')).json();
+      users.forEach((u) => {
+        const o = document.createElement('option');
+        o.value = u.id;
+        o.textContent = 'Для: ' + u.name;
+        $('to').appendChild(o);
+      });
+
+      setInterval(spawn, 1500);        // новое пожелание каждые 1,5 секунды
+      setInterval(loadWishes, 20000);  // подтягиваем свежие каждые 20 секунд
+    }
+
+    init();
+  </script>
+</body>
+</html>

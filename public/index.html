@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тайный Санта</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap above">
+    <h1>🎄 Тайный Санта 🛵</h1>
+    <div class="timer" id="timer"></div>
+
+    <div class="roulette">
+      <div class="pointer"></div>
+      <div class="track" id="track"></div>
+    </div>
+
+    <div id="guest" class="card" style="display:none">
+      <h2>Присоединяйся!</h2>
+      <p>Зарегистрируйся, расскажи о себе и жди жеребьёвки 🎁</p>
+      <a class="btn" href="/register.html">Зарегистрироваться</a>
+      <a class="btn secondary" href="/login.html">Войти</a>
+    </div>
+
+    <div id="user" style="display:none">
+      <div class="card">
+        <p id="hello"></p>
+        <button id="reveal" disabled>🎁 Узнать получателя</button>
+        <p id="reveal-note"></p>
+      </div>
+
+      <div id="nudge" class="card nudge" style="display:none">
+        <h2>📝 Заполни профиль!</h2>
+        <p>Чем лучше ты о себе расскажешь, тем легче твоему Тайному Санте выбрать подарок.</p>
+        <div class="progress"><div id="progress-bar"></div></div>
+        <p id="progress-text"></p>
+        <a class="btn" href="/profile.html">Заполнить</a>
+      </div>
+
+      <p><button class="secondary" onclick="logout()">Выйти</button></p>
+    </div>
+
+    <div class="card rules">
+      <h2>Правила</h2>
+      <ul>
+        <li class="warn">МИНИМАЛКА В 300 ₽! УВАЖАЙТЕ ДРУГИХ, ДЕВОЧКИ НЕРВНИЧАЮТ 😤</li>
+        <li>Распределение будет после окончания регистрации.</li>
+        <li>Кому ты дарить будешь, узнаешь только ты. Тайный он на то и тайный. 🤫</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="sneaky"><a href="/secret.html">🕵️ Узнать, кто тебе дарит</a></p>
+
+  <div id="overlay" class="overlay">
+    <div class="big-roulette">
+      <div class="big-pointer"></div>
+      <div class="big-track" id="big-track"></div>
+    </div>
+    <div id="result" class="result">
+      <p>Ты дарищь подарок:</p>
+      <h2 id="result-name"></h2>
+      <p><button id="close-overlay">Закрыть</button></p>
+    </div>
+  </div>
+  <canvas id="fx"></canvas>
+
+  <script src="/deco.js"></script>
+  <script>
+    // Дата конца регистрации (год-месяц-день T часы:минуты:секунды)
+    const DEADLINE = new Date('2026-12-06T23:59:59+03:00');
+
+    const $ = (id) => document.getElementById(id);
+
+    function tick() {
+      const left = DEADLINE - new Date();
+      if (left <= 0) {
+        $('timer').textContent = 'Регистрация закончена';
+        return;
+      }
+      const d = Math.floor(left / 86400000);
+      const h = Math.floor(left / 3600000) % 24;
+      const m = Math.floor(left / 60000) % 60;
+      const s = Math.floor(left / 1000) % 60;
+      $('timer').textContent = `До конца регистрации: ${d} дн ${h} ч ${m} мин ${s} сек`;
+    }
+    setInterval(tick, 1000);
+    tick();
+
+    async function buildRoulette() {
+      let names = [];
+      try {
+        const res = await fetch('/api/participants');
+        names = await res.json();
+      } catch (e) {}
+      if (names.length === 0) names = ['Будь первым!', 'Тут будет твоё имя'];
+
+      const emojis = ['🛵', '📦', '🎄', '🎁', '⭐', '🧃'];
+      let set = [];
+      while (set.length < 12) set = set.concat(names);
+      const items = set.concat(set);
+
+      const track = $('track');
+      track.innerHTML = '';
+      items.forEach((name, i) => {
+        const card = document.createElement('div');
+        card.className = 'item';
+        const emoji = document.createElement('span');
+        emoji.textContent = emojis[(i % set.length) % emojis.length];
+        card.appendChild(emoji);
+        card.appendChild(document.createTextNode(name));
+        track.appendChild(card);
+      });
+    }
+
+    async function refresh() {
+      const res = await fetch('/api/me');
+      $('guest').style.display = res.ok ? 'none' : 'block';
+      $('user').style.display = res.ok ? 'block' : 'none';
+      if (!res.ok) return;
+
+      const u = await res.json();
+      $('hello').textContent = 'Привет, ' + u.first_name + ' ' + u.last_name + '!';
+
+      const filled = [u.about, u.interests, u.wishes].filter((x) => x && x.trim()).length;
+      if (filled < 3) {
+        $('nudge').style.display = 'block';
+        $('progress-bar').style.width = Math.round((filled / 3) * 100) + '%';
+        $('progress-text').textContent = 'Заполнено ' + filled + ' из 3';
+      } else {
+        $('nudge').style.display = 'none';
+      }
+
+      if (window.updateRevealButton) updateRevealButton();
+    }
+
+    async function logout() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.reload();
+    }
+
+    refresh();
+    buildRoulette();
+  </script>
+  <script src="/reveal.js"></script>
+  <script src="/falling.js"></script>
+</body>
+</html>

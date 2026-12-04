@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход — Тайный Санта</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="tree-slot small"></div>
+    <h1>Вход</h1>
+
+    <div class="card">
+      <input id="login" placeholder="Логин" autocomplete="username" autocapitalize="none" autocorrect="off"><br>
+      <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password"><br>
+      <button onclick="doLogin()">Войти</button>
+      <p id="error" class="error"></p>
+    </div>
+
+    <p>Ещё нет аккаунта? <a href="/register.html">Зарегистрироваться</a></p>
+    <p><a href="/">← На главную</a></p>
+  </div>
+
+  <script src="/deco.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function doLogin() {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ login: $('login').value.trim(), password: $('pass').value }),
+      });
+      const data = await res.json();
+      if (res.ok) location.href = '/';
+      else $('error').textContent = data.error;
+    }
+
+    $('pass').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doLogin();
+    });
+
+    // Если уже вошёл, сразу на главную
+    fetch('/api/me').then((r) => { if (r.ok) location.href = '/'; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Регистрация — Тайный Санта</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="tree-slot small"></div>
+    <h1>Регистрация</h1>
+
+    <div class="card">
+      <p>💡 Придумай логин и пароль и запомни их. Пароль сделай простой и <b>не такой, как на почте и в соцсетях</b>.</p>
+      <input id="login" placeholder="Логин (латиницей)" autocomplete="username" autocapitalize="none" autocorrect="off"><br>
+      <input id="pass" type="password" placeholder="Пароль" autocomplete="new-password"><br>
+      <input id="pass2" type="password" placeholder="Повтори пароль" autocomplete="new-password"><br>
+      <input id="first" placeholder="Имя" autocomplete="given-name"><br>
+      <input id="last" placeholder="Фамилия" autocomplete="family-name"><br>
+      <button onclick="doRegister()">Зарегистрироваться</button>
+      <p id="error" class="error"></p>
+    </div>
+
+    <div class="card nudge">
+      <p>🎁 После регистрации обязательно заполни профиль: расскажи о себе, увлечениях и что хочешь получить. Так твоему Тайному Санте будет легче выбрать подарок.</p>
+    </div>
+
+    <p>Уже есть аккаунт? <a href="/login.html">Войти</a></p>
+    <p><a href="/">← На главную</a></p>
+  </div>
+
+  <script src="/deco.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function doRegister() {
+      if ($('pass').value !== $('pass2').value) {
+        $('error').textContent = 'Пароли не совпадают, проверь ещё раз';
+        return;
+      }
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          login: $('login').value.trim(),
+          password: $('pass').value,
+          password2: $('pass2').value,
+          firstName: $('first').value.trim(),
+          lastName: $('last').value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) location.href = '/profile.html?new=1';
+      else $('error').textContent = data.error;
+    }
+
+    fetch('/api/me').then((r) => { if (r.ok) location.href = '/'; });
+  </script>
+</body>
+</html>
