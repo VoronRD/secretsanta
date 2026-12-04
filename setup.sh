@@ -1,4 +1,5 @@
 #!/bin/bash
+# version 3
 # Использование: bash s.sh ЛОГИН_АДМИНА ДОМЕН
 set -e
 ADMIN="$1"
@@ -13,7 +14,7 @@ echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4
 
 echo "=== 1/5 Ставлю программы ==="
 apt-get update
-apt-get install -y curl git caddy xz-utils
+apt-get install -y curl git caddy xz-utils libatomic1
 
 echo "=== 2/5 Ставлю Node.js ==="
 if ! command -v node >/dev/null 2>&1; then
@@ -27,25 +28,32 @@ if ! command -v node >/dev/null 2>&1; then
   done
 fi
 if ! command -v node >/dev/null 2>&1; then
-  echo "НЕ УДАЛОСЬ скачать Node.js ни с одного адреса"
+  echo "НЕ УДАЛОСЬ поставить Node.js"
   exit 1
 fi
 node -v
 
-# Если официальный реестр npm недоступен, берём зеркало
 if ! curl -fsS --connect-timeout 10 -o /dev/null https://registry.npmjs.org/express; then
   echo "npm недоступен напрямую, использую зеркало"
   npm config set registry https://registry.npmmirror.com
 fi
-npm install -g pm2
+if ! command -v pm2 >/dev/null 2>&1; then
+  npm install -g pm2
+fi
 
 echo "=== 3/5 Скачиваю сайт ==="
-if [ -d /root/secret-santa/.git ]; then
-  cd /root/secret-santa
-  git pull
-else
-  git clone https://github.com/VoronRD/secret-santa.git /root/secret-santa
-  cd /root/secret-santa
+mkdir -p /root/secret-santa/public
+cd /root/secret-santa
+RAW=https://raw.githubusercontent.com/VoronRD/secret-santa/main
+for f in server.js draw.js admin.js package.json package-lock.json; do
+  curl -fsSL --retry 3 --connect-timeout 20 "$RAW/$f" -o "$f" || { rm -f "$f"; echo "нет файла: $f"; }
+done
+for f in index.html login.html register.html profile.html wishes.html secret.html style.css deco.js reveal.js falling.js; do
+  curl -fsSL --retry 3 --connect-timeout 20 "$RAW/public/$f" -o "public/$f" || { rm -f "public/$f"; echo "нет файла: public/$f"; }
+done
+if [ ! -f server.js ] || [ ! -f package.json ]; then
+  echo "НЕ УДАЛОСЬ скачать server.js или package.json"
+  exit 1
 fi
 npm install
 
